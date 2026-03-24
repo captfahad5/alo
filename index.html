@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Online Document</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: #f4f6f8;
+    }
+
+    .toolbar {
+        background: #ffffff;
+        padding: 10px;
+        border-bottom: 1px solid #ccc;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+
+    .toolbar button, .toolbar select {
+        margin-right: 5px;
+        padding: 6px 10px;
+        cursor: pointer;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        background: #fafafa;
+    }
+
+    .toolbar input[type="color"] {
+        margin-right: 8px;
+        height: 30px;
+        width: 40px;
+        padding: 0;
+        border: none;
+    }
+
+    #editor {
+        min-height: 90vh;
+        padding: 20px;
+        background: white;
+        outline: none;
+        font-size: 16px;
+        line-height: 1.6;
+    }
+
+    .status {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        background: #222;
+        color: #fff;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+    }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+    <button onclick="format('bold')"><b>B</b></button>
+    <button onclick="format('italic')"><i>I</i></button>
+    <button onclick="format('underline')"><u>U</u></button>
+
+    <button onclick="format('insertUnorderedList')">• List</button>
+    <button onclick="format('insertOrderedList')">1. List</button>
+
+    Text Color:
+    <input type="color" onchange="setColor(this.value)">
+
+    Highlight:
+    <input type="color" onchange="setHighlight(this.value)">
+
+    Font Size:
+    <select onchange="setFontSize(this.value)">
+        <option value="11px">11</option>
+        <option value="12px" selected>12</option>
+        <option value="14px">14</option>
+        <option value="16px">16</option>
+        <option value="18px">18</option>
+        <option value="20px">20</option>
+	<option value="22px">22</option>
+	<option value="25px">25</option>
+	<option value="28px">28</option>
+    </select>
+
+    <button onclick="format('undo')">Undo</button>
+    <button onclick="format('redo')">Redo</button>
+</div>
+
+<div id="editor" contenteditable="true">
+Start writing here...
+</div>
+
+<div class="status" id="status">Saved</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCoWF4mzIXUIbpnHVWoFZ5UB1o3awgQADY",
+    authDomain: "capital-allocation-facdb.firebaseapp.com",
+    projectId: "capital-allocation-facdb",
+    storageBucket: "capital-allocation-facdb.firebasestorage.app",
+    messagingSenderId: "906743272008",
+    appId: "1:906743272008:web:7a1cdbea47a5e32d2cfe7d"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const editor = document.getElementById("editor");
+const status = document.getElementById("status");
+
+const docRef = doc(db, "documents", "mainDocument");
+
+// ===== Load existing content =====
+onSnapshot(docRef, (snapshot) => {
+    if (snapshot.exists()) {
+        const data = snapshot.data();
+        if (editor.innerHTML !== data.content) {
+            editor.innerHTML = data.content;
+        }
+    }
+});
+
+// ===== Instant Auto Save =====
+let saveTimeout;
+
+editor.addEventListener("input", () => {
+    status.innerText = "Saving...";
+
+    clearTimeout(saveTimeout);
+
+    saveTimeout = setTimeout(async () => {
+        await setDoc(docRef, {
+            content: editor.innerHTML,
+            updated: new Date()
+        });
+
+        status.innerText = "Saved";
+    }, 300); // instant save (300ms debounce)
+});
+
+// ===== Formatting Functions =====
+window.format = function(command) {
+    document.execCommand(command, false, null);
+}
+
+window.setColor = function(color) {
+    document.execCommand("foreColor", false, color);
+}
+
+window.setHighlight = function(color) {
+    document.execCommand("hiliteColor", false, color);
+}
+
+window.setFontSize = function(size){
+    document.execCommand("fontSize", false, "7"); // hack
+    const fonts = editor.getElementsByTagName("font");
+    for(let i=0; i<fonts.length; i++){
+        if(fonts[i].size=="7"){
+            fonts[i].removeAttribute("size");
+            fonts[i].style.fontSize = size;
+        }
+    }
+}
+
+</script>
+
+</body>
+</html>
